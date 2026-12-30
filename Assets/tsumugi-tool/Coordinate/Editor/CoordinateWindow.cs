@@ -9,6 +9,8 @@ namespace TsumugiTool.Coordinate
     {
         private const string DataFolder = "Assets/tsumugi-tool/Coordinate/Data";
 
+        private enum EntryAction { None, Apply, Overwrite, Duplicate, Delete }
+
         private GameObject _root;
         private CoordinateData _data;
         private string _newEntryName = "新しいコーデ";
@@ -46,10 +48,18 @@ namespace TsumugiTool.Coordinate
                 }
             }
 
-            if (_root == null || _data == null)
+            if (_root == null)
             {
                 EditorGUILayout.HelpBox(
-                    "アバタールートとコーデデータを指定してください。",
+                    "アバタールートが未指定です。Hierarchyからアバターの一番上のオブジェクトを" +
+                    "「アバタールート」欄にドラッグ＆ドロップしてください。",
+                    MessageType.Info);
+            }
+            if (_data == null)
+            {
+                EditorGUILayout.HelpBox(
+                    "コーデデータが未指定です。「コーデデータを新規作成」を押すか、" +
+                    "作成済みのコーデデータを指定してください。",
                     MessageType.Info);
                 return;
             }
@@ -57,16 +67,39 @@ namespace TsumugiTool.Coordinate
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("コーデ一覧", EditorStyles.boldLabel);
 
+            if (_data.entries.Count == 0)
+            {
+                EditorGUILayout.HelpBox(
+                    "まだコーデがありません。衣装の表示状態やシェイプキーを整えてから、" +
+                    "「現在の状態をコーデとして保存」を押してください。",
+                    MessageType.Info);
+                return;
+            }
+
+            var action = EntryAction.None;
+            var actionIndex = -1;
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             for (var i = 0; i < _data.entries.Count; i++)
             {
-                DrawEntry(i);
+                var clicked = DrawEntry(i);
+                if (clicked == EntryAction.None) continue;
+                action = clicked;
+                actionIndex = i;
             }
             EditorGUILayout.EndScrollView();
+
+            if (action == EntryAction.None) return;
+
+            // 確認ダイアログの表示や一覧の増減はGUIレイアウトの途中で行わず、
+            // 一覧を描き終えてから実行して、このOnGUIの残りの処理を打ち切る。
+            RunAction(action, actionIndex);
+            GUIUtility.ExitGUI();
         }
 
-        private void DrawEntry(int index)
+        /// <summary>一覧の1行を描画し、押されたボタンに対応する操作を返す。</summary>
+        private EntryAction DrawEntry(int index)
         {
+            var action = EntryAction.None;
             var entry = _data.entries[index];
             EditorGUILayout.BeginHorizontal();
 
@@ -78,53 +111,75 @@ namespace TsumugiTool.Coordinate
                 EditorUtility.SetDirty(_data);
             }
 
-            if (GUILayout.Button("適用", GUILayout.Width(52)))
+            using (new EditorGUI.DisabledScope(_root == null))
             {
-                CoordinateApplier.Apply(_root, entry);
+                if (GUILayout.Button("適用", GUILayout.Width(52))) action = EntryAction.Apply;
+                if (GUILayout.Button("上書き", GUILayout.Width(52))) action = EntryAction.Overwrite;
             }
-            if (GUILayout.Button("上書き", GUILayout.Width(52)))
-            {
-                if (EditorUtility.DisplayDialog(
-                        "上書き保存",
-                        $"「{entry.name}」を現在の状態で上書きしますか？",
-                        "上書き", "キャンセル"))
-                {
-                    Undo.RecordObject(_data, "コーデを上書き");
-                    var recorded = CoordinateRecorder.Record(_root, entry.name);
-                    _data.entries[index] = recorded;
-                    EditorUtility.SetDirty(_data);
-                    AssetDatabase.SaveAssets();
-                }
-            }
-            if (GUILayout.Button("複製", GUILayout.Width(52)))
-            {
-                Undo.RecordObject(_data, "コーデを複製");
-                _data.entries.Insert(index + 1, entry.Clone());
-                EditorUtility.SetDirty(_data);
-                AssetDatabase.SaveAssets();
-            }
-            if (GUILayout.Button("削除", GUILayout.Width(52)))
-            {
-                if (EditorUtility.DisplayDialog(
-                        "削除",
-                        $"「{entry.name}」を削除しますか？",
-                        "削除", "キャンセル"))
-                {
-                    Undo.RecordObject(_data, "コーデを削除");
-                    _data.entries.RemoveAt(index);
-                    EditorUtility.SetDirty(_data);
-                    AssetDatabase.SaveAssets();
-                    GUIUtility.ExitGUI();
-                }
-            }
+            if (GUILayout.Button("複製", GUILayout.Width(52))) action = EntryAction.Duplicate;
+            if (GUILayout.Button("削除", GUILayout.Width(52))) action = EntryAction.Delete;
 
             EditorGUILayout.EndHorizontal();
+            return action;
+        }
+
+        private void RunAction(EntryAction action, int index)
+        {
+            var entry = _data.entries[index];
+            switch (action)
+            {
+                case EntryAction.Apply:
+                    CoordinateApplier.Apply(_root, entry);
+                    break;
+
+                case EntryAction.Overwrite:
+                    if (!EditorUtility.DisplayDialog(
+                            "上書き保存",
+                            $"「{entry.name}」を現在の状態で上書きしますか？",
+                            "上書き", "キャンセル")) return;
+                    Undo.RecordObject(_data, "コーデを上書き");
+                    _data.entries[index] = CoordinateRecorder.Record(_root, entry.name);
+                    SaveData();
+                    break;
+
+                case EntryAction.Duplicate:
+                    EndNameEditing();
+                    Undo.RecordObject(_data, "コーデを複製");
+                    _data.entries.Insert(index + 1, entry.Clone());
+                    SaveData();
+                    break;
+
+                case EntryAction.Delete:
+                    if (!EditorUtility.DisplayDialog(
+                            "削除",
+                            $"「{entry.name}」を削除しますか？",
+                            "削除", "キャンセル")) return;
+                    EndNameEditing();
+                    Undo.RecordObject(_data, "コーデを削除");
+                    _data.entries.RemoveAt(index);
+                    SaveData();
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 名前欄の編集を終える。編集中のまま行がずれると、別のコーデの欄に
+        /// 編集中の名前が残り、続けて入力したときにそのコーデの名前を書き換えてしまう。
+        /// </summary>
+        private static void EndNameEditing()
+        {
+            GUI.FocusControl(null);
         }
 
         private void SaveEntry(string entryName)
         {
             Undo.RecordObject(_data, "コーデを保存");
             _data.entries.Add(CoordinateRecorder.Record(_root, entryName));
+            SaveData();
+        }
+
+        private void SaveData()
+        {
             EditorUtility.SetDirty(_data);
             AssetDatabase.SaveAssets();
         }
