@@ -49,16 +49,18 @@ BOOTHなどで配布する `.unitypackage` を作る手順です。
 
 ### 2. 書き出す
 
-1. Projectウィンドウで `Assets/tsumugi-tool/Coordinate/Editor` フォルダを右クリックし、`Export Package...` を選びます
-   - 1つ上の `Coordinate` フォルダを選ぶと、自分のコーデデータ（`Data` フォルダ）も含まれることがあります
-2. 左下の `Include dependencies` のチェックを外します。オンのままだと、プロジェクト内の無関係なスクリプトが含まれることがあります
-3. 一覧のファイルが次の5つだけになっていることを確認します
+1. Projectウィンドウで `Assets/tsumugi-tool/Coordinate` を開き、`Editor` フォルダと `README.txt` の2つをCtrlキーを押しながら選びます
+   - `Coordinate` フォルダごと選ぶと、自分のコーデデータ（`Data` フォルダ）も含まれることがあります
+2. 選んだものを右クリックし、`Export Package...` を選びます
+3. 左下の `Include dependencies` のチェックを外します。オンのままだと、プロジェクト内の無関係なスクリプトが含まれることがあります
+4. 一覧のファイルが次の6つだけになっていることを確認します
    - `CoordinateApplier.cs`
    - `CoordinateData.cs`
    - `CoordinateRecorder.cs`
    - `CoordinateWindow.cs`
    - `TsumugiTool.Coordinate.Editor.asmdef`
-4. `Export...` を押し、`TsumugiCoordinate_v0.1.unitypackage` のようにバージョンを付けて保存します
+   - `README.txt`
+5. `Export...` を押し、`TsumugiCoordinate_v0.1.unitypackage` のようにバージョンを付けて保存します
 
 ### 3. 書き出したファイルを確認する
 
