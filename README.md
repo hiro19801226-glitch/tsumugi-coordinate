@@ -36,6 +36,38 @@ VRChat向けアバター改変で使うUnity Editor拡張です。
 - Modular Avatarの Blendshape Sync で同期しているシェイプキーは、コーデに別の値を保存していても、適用後は参照元の値になります（Modular Avatarがエディタ上で値を合わせるためです）
 - マテリアルの保存・復元には対応していません（v0.2以降の予定）
 
+## 配布用パッケージの作成（開発者向け）
+
+BOOTHなどで配布する `.unitypackage` を作る手順です。
+
+### 1. 書き出し用のプロジェクトを用意する
+
+1. Unity 2022.3.22f1 で新規プロジェクトを作ります。普段使っているプロジェクトは、自分のコーデデータや他のスクリプトが混ざりやすいので使いません
+2. このリポジトリの `Assets/tsumugi-tool` フォルダと `Assets/tsumugi-tool.meta` を、プロジェクトの `Assets` にコピーします
+   - `.meta` ファイルも必ず一緒にコピーしてください。`.meta` が変わると、旧版を使っている人が更新したときに、保存済みのコーデデータを読めなくなります
+3. Consoleにエラーと警告がなく、`Tools > tsumugi-tool > コーデ帳` が開くことを確認します
+
+### 2. 書き出す
+
+1. Projectウィンドウで `Assets/tsumugi-tool/Coordinate` を開き、`Editor` フォルダと `README.txt` の2つをCtrlキーを押しながら選びます
+   - `Coordinate` フォルダごと選ぶと、自分のコーデデータ（`Data` フォルダ）も含まれることがあります
+2. 選んだものを右クリックし、`Export Package...` を選びます
+3. 左下の `Include dependencies` のチェックを外します。オンのままだと、プロジェクト内の無関係なスクリプトが含まれることがあります
+4. 一覧のファイルが次の6つだけになっていることを確認します
+   - `CoordinateApplier.cs`
+   - `CoordinateData.cs`
+   - `CoordinateRecorder.cs`
+   - `CoordinateWindow.cs`
+   - `TsumugiTool.Coordinate.Editor.asmdef`
+   - `README.txt`
+5. `Export...` を押し、`TsumugiCoordinate_v0.1.unitypackage` のようにバージョンを付けて保存します
+
+### 3. 書き出したファイルを確認する
+
+1. 別の新規プロジェクトを作り、書き出した `.unitypackage` をProjectウィンドウにドラッグ＆ドロップして `Import` を押します
+2. Consoleにエラーと警告がないことを確認します
+3. コーデ帳を開き、保存・適用・Ctrl+Z が動くことを確認します
+
 ## 開発状況
 
 v0.1 開発中。仕様は [docs/spec.md](docs/spec.md) を参照してください。
